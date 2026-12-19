@@ -48,10 +48,18 @@
       font-size: 1.05rem;
       transition: all 0.2s ease;
       box-shadow: 0 8px 20px rgba(37, 99, 235, 0.3);
+      border: none;
+      cursor: pointer;
     }
     .btn:hover {
       background: #1d4ed8;
       transform: translateY(-2px);
+    }
+    .btn.secondary {
+      background: transparent;
+      border: 1px solid rgba(255,255,255,0.3);
+      margin-top: 12px;
+      box-shadow: none;
     }
     .hint {
       margin-top: 28px;
@@ -70,6 +78,9 @@
   
   <a class="btn" id="openBtn" href="#">Open in Buylo</a>
   
+  <!-- Optional: show store buttons if needed -->
+  <a class="btn secondary" id="storeBtn" href="#" style="display:none;">Get the App</a>
+  
   <p class="hint">
     Don’t have the app yet?<br>
     Install Buylo, then tap the button again.
@@ -77,12 +88,17 @@
 
   <script>
     (function () {
+      // ========== CONFIG ==========
+      const ANDROID_PACKAGE = "com.market.buylo";   // ← CHANGE THIS
+      const PLAY_STORE_URL  = "https://play.google.com/store/apps/details?id=" + ANDROID_PACKAGE;
+      const APP_STORE_URL   = "https://apps.apple.com/app/idYOUR_APP_ID"; // optional
+      // ============================
+
       var path = window.location.pathname || '';
       var match = path.match(/\/link\/shop\/([^\/\?\#]+)/i);
       var shopId = match ? decodeURIComponent(match[1]) : null;
 
       if (!shopId) {
-        // fallback for old links
         var params = new URLSearchParams(window.location.search);
         shopId = params.get('shop');
         if (!shopId) {
@@ -97,9 +113,53 @@
         return;
       }
 
-      var appUrl = 'buylo://shop/' + encodeURIComponent(shopId);
-      document.getElementById('openBtn').href = appUrl;
-      window.location.href = appUrl;
+      const isAndroid = /android/i.test(navigator.userAgent);
+      const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+
+      // Custom scheme (works well on iOS)
+      const customScheme = 'buylo://shop/' + encodeURIComponent(shopId);
+
+      // Android Intent URL (recommended)
+      const intentUrl = 'intent://shop/' + encodeURIComponent(shopId) +
+                        '#Intent;scheme=buylo;package=' + ANDROID_PACKAGE +
+                        ';S.browser_fallback_url=' + encodeURIComponent(PLAY_STORE_URL) +
+                        ';end';
+
+      const openBtn = document.getElementById('openBtn');
+      const statusEl = document.getElementById('status');
+      const storeBtn = document.getElementById('storeBtn');
+
+      function openApp() {
+        if (isAndroid) {
+          // Best method for Android
+          window.location.href = intentUrl;
+        } else {
+          // iOS + others
+          window.location.href = customScheme;
+        }
+      }
+
+      // Set button
+      openBtn.href = isAndroid ? intentUrl : customScheme;
+      openBtn.addEventListener('click', function (e) {
+        // Let the href work, but we can also force it
+      });
+
+      // Auto-try to open
+      openApp();
+
+      // Fallback UI after a short delay (if app didn't open)
+      setTimeout(function () {
+        statusEl.textContent = 'Tap the button to open in Buylo';
+        
+        if (isAndroid) {
+          storeBtn.href = PLAY_STORE_URL;
+          storeBtn.style.display = 'inline-block';
+        } else if (isIOS && APP_STORE_URL) {
+          storeBtn.href = APP_STORE_URL;
+          storeBtn.style.display = 'inline-block';
+        }
+      }, 1500);
     })();
   </script>
 </body>
